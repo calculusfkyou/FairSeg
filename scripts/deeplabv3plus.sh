@@ -1,14 +1,14 @@
 #!/bin/bash
-# Run a DeepLabV3+ stage (DeepLabv3+/train.py, bda.py or test.py) with --root_path filled in.
-# Usage (from the repo root):  bash scripts/deeplabv3plus.sh <dataset dir> <train|bda|test> <tag> [more args]
+# Run a DeepLabV3+ stage (DeepLabv3+/train.py, bda.py, test.py, probe_features.py or probe.py) with --root_path filled in.
+# Usage (from the repo root):  bash scripts/deeplabv3plus.sh <dataset dir> <train|bda|test|probe_features|probe> <tag> [more args]
 # Output is appended (not overwritten) to outputs/deeplabv3plus/<tag>.log; the start (with the
 # full command) and the end are written to outputs/deeplabv3plus/runs.txt, as in train_transunet.sh.
 set -u
-DATA=${1:?usage: deeplabv3plus.sh <dataset dir> <train|bda|test> <tag> [more args]}
-STAGE=${2:?usage: deeplabv3plus.sh <dataset dir> <train|bda|test> <tag> [more args]}
-TAG=${3:?usage: deeplabv3plus.sh <dataset dir> <train|bda|test> <tag> [more args]}
+DATA=${1:?usage: deeplabv3plus.sh <dataset dir> <train|bda|test|probe_features|probe> <tag> [more args]}
+STAGE=${2:?usage: deeplabv3plus.sh <dataset dir> <train|bda|test|probe_features|probe> <tag> [more args]}
+TAG=${3:?usage: deeplabv3plus.sh <dataset dir> <train|bda|test|probe_features|probe> <tag> [more args]}
 shift 3
-case "$STAGE" in train|bda|test) ;; *) echo "stage must be train, bda or test, not '$STAGE'" >&2; exit 2 ;; esac
+case "$STAGE" in train|bda|test|probe_features|probe) ;; *) echo "stage must be train, bda, test, probe_features or probe, not '$STAGE'" >&2; exit 2 ;; esac
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 PY="$REPO/.venv/Scripts/python.exe"
 LOGS="$REPO/outputs/deeplabv3plus"

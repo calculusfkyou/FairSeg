@@ -112,17 +112,17 @@ Start-Process powershell -WindowStyle Minimized -ArgumentList '-NoProfile','-Exe
 
 ### `deeplabv3plus.sh`
 
-在 `DeepLabv3+/` 執行 `train.py`、`bda.py` 或 `test.py`，自動加上 `--root_path`，其他參數原樣傳下去。
+在 `DeepLabv3+/` 執行 `train.py`、`bda.py`、`test.py`、`probe_features.py` 或 `probe.py`，自動加上 `--root_path`，其他參數原樣傳下去（`probe.py` 不讀資料，會忽略 `--root_path`）。
 
 ```bash
-bash scripts/deeplabv3plus.sh <DATA> <train|bda|test> <標籤> [其他參數]
+bash scripts/deeplabv3plus.sh <DATA> <train|bda|test|probe_features|probe> <標籤> [其他參數]
 ```
 
 輸出接在 `outputs/deeplabv3plus/<標籤>.log` 後面，用相同標籤重跑不會清掉舊的 log。開始與結束時間寫到 `outputs/deeplabv3plus/runs.txt`，開始那一行另外記下 commit 與完整的執行指令。
 
 DeepLabV3+ 的 `train.py --batch_size` 是**所有 GPU 加總**的 batch，和 TransUNet 的每卡 batch 不同，也不會自動換算 lr。`--n_gpu` 預設為 1：`--n_gpu 2` 會用 `nn.DataParallel`，在這台 Windows 上主程序每個 epoch 多佔約 0.43 GB 系統記憶體且不釋放，長時間訓練會用盡記憶體（見 spec §8）。
 
-結果不會被覆蓋：`train` 與 `bda` 的 `--output_dir` 裡已經有 `args.json`（之前跑過）時，`test` 的 `--output` 已經存在時，都會直接停止。`test --selection` 也會確認 `selection.json` 是用同一個 `--checkpoint` 算出來的，並拒絕 spec §10.7 不需要另外跑的組合：選到 K = 0，或 K_ES = K_Dice 時的 `--key es`（沿用 `--key dice` 的結果）。
+結果不會被覆蓋：`train`、`bda`、`probe` 的 `--output_dir` 裡已經有 `args.json`（之前跑過）時，`test`、`probe_features` 的 `--output` 已經存在時，都會直接停止。`test --selection` 也會確認 `selection.json` 是用同一個 `--checkpoint` 算出來的，並拒絕 spec §10.7 不需要另外跑的組合：選到 K = 0，或 K_ES = K_Dice 時的 `--key es`（沿用 `--key dice` 的結果）。
 
 ### `launch_deeplabv3plus.ps1`
 
