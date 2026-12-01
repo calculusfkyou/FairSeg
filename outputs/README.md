@@ -13,7 +13,7 @@ outputs/
 ├── baseline/            ← ★ 正式訓練：log 與 SAMed 模型
 ├── baseline_test/       ← ★ 正式測試：log 與結果表格
 ├── data_check/          資料檢查（第 ④ 步）
-├── deeplabv3plus/       ← ★ DeepLabV3+ 實驗（ethnicity、I-score + BDA）：訓練、BDA、test
+├── deeplabv3plus/       ← ★ DeepLabV3+ 實驗（ethnicity、I-score + BDA、敏感屬性分類器）：訓練、BDA、test、probe
 ├── deeplabv3plus_smoke/ DeepLabV3+ 小資料試跑，可刪除
 ├── lists_tiny/          16 張影像的小型清單（第 ⑤ 步）
 ├── lists_tiny_dlv3/     DeepLabV3+ 試跑用的小型 train／val／test 清單
@@ -23,21 +23,22 @@ outputs/
 
 ## `deeplabv3plus/`：DeepLabV3+ 實驗
 
-由 `scripts/deeplabv3plus.sh`（訓練透過 `scripts/launch_deeplabv3plus.ps1`）產生，設定見 `DeepLabv3+/docs/spec.md`，結果整理在 `DeepLabv3+/docs/results_ethnicity.md`。全部是正式結果，約 1.1 GB（大部分是 7 個 checkpoint）。
+由 `scripts/deeplabv3plus.sh`（訓練透過 `scripts/launch_deeplabv3plus.ps1`）產生，設定見 `DeepLabv3+/docs/spec.md`，結果整理在 `DeepLabv3+/docs/results_ethnicity.md`；敏感屬性分類器（probe）的設定見 `spec_probe.md`，結果見 `results_probe.md`。全部是正式結果，約 2.0 GB（大部分是 7 個 checkpoint 與 6 個特徵檔）。
 
 | 檔案 | 內容 |
 |---|---|
-| `runs.txt` | 每次執行的 commit、指令、開始與結束時間、exit code。前兩次訓練（11/23 藍屏、11/24 04:11 記憶體用盡）的紀錄也在這裡，正式訓練是 11/24 10:41 開始、`exit 0` 的那一次 |
-| `<標籤>.log` | 每次執行的完整輸出。`deeplabv3plus_seed42.log` 接著放了 11/23 22:24 中斷那次與正式那次的輸出，以 `started` 行分隔 |
+| `runs.txt` | 每次執行的 commit、指令、開始與結束時間、exit code。前兩次訓練（11/23 藍屏、11/24 04:11 記憶體用盡）的紀錄也在這裡，正式訓練是 11/24 10:41 開始、`exit 0` 的那一次。12/1 第一次執行的 `probe_best_dice`、`probe_best_es_race` 因兩個程序的 CPU 執行緒互搶而手動中止（`exit 127`，下一行有說明），正式的是 16:08:50 開始、`exit 0` 的那一次 |
+| `<標籤>.log` | 每次執行的完整輸出。`deeplabv3plus_seed42.log` 接著放了 11/23 22:24 中斷那次與正式那次的輸出，以 `started` 行分隔；`probe_best_dice_aborted.log`、`probe_best_es_race_aborted.log` 是中止那兩次的輸出 |
 | `train_seed42/` | **正式訓練**：`epochs.csv`（每個 epoch 的 loss 與 val 指標）、`best_dice.pth`（①）、`best_es_<屬性>.pth`（②，六個）、`args.json`、`log.txt` |
 | `bda_dice/`、`bda_es_ethnicity/` | 對 ① 與 ②-ethnicity 的 I-score + BDA：`medians.npy`、`bda_runs.json`、`ranked.json`、`union_val.csv`、`selection.json`（選出的 K 與 X*，綁定 checkpoint 的 SHA256） |
 | `test/` | 10 次 test 評估的 JSON：`best_dice.json`、`best_es_<屬性>.json`，以及遮罩後的 `bda_dice_dice.json`、`bda_dice_es.json`、`bda_es_ethnicity_dice.json` |
+| `probe/` | **敏感屬性分類器**：`features_<checkpoint>.npz`（6 個 checkpoint 五層的連續 GAP 特徵，各約 165 MB）、`<checkpoint>/`（6 個，各有 `results.csv`、`diffs.csv`、`medians.npz`、`args.json`）、`shuffled_best_dice_seed42`～`46/`（洩漏檢查）、`tables.md`（`scripts/summarize_probe.py` 產生，`results_probe.md` 的表格來自這份） |
 
-`test.py` 不會覆寫已存在的 JSON，`bda.py` 也不會寫進已有 `args.json` 的資料夾，要重跑請先改名或指定新的輸出位置。
+`test.py` 與 `probe_features.py` 不會覆寫已存在的檔案，`bda.py` 與 `probe.py` 也不會寫進已有 `args.json` 的資料夾，要重跑請先改名或指定新的輸出位置。
 
 ## `deeplabv3plus_smoke/`、`lists_tiny_dlv3/`：DeepLabV3+ 試跑（可刪除）
 
-`lists_tiny_dlv3/` 是 16 張影像的 train／val／test 清單；`deeplabv3plus_smoke/` 是用它跑完訓練、BDA、test 整條流程的產物（spec §13），約 1.1 GB。分數**不能用於任何比較或報告**。
+`lists_tiny_dlv3/` 是 16 張影像的 train／val／test 清單；`deeplabv3plus_smoke/` 是用它跑完訓練、BDA、test 整條流程的產物（spec §13），其中 `probe/` 是敏感屬性分類器的試跑（`spec_probe.md` §9），合計約 1.1 GB。分數**不能用於任何比較或報告**。
 
 ## `baseline/`：正式訓練
 

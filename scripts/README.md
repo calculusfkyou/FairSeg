@@ -26,6 +26,7 @@
 | 測試 | `test_baselines.sh` | 用 4 個屬性測試兩個模型 |
 | 結果 | `summarize_tests.py` | 把測試 log 整理成表格，並與論文比較 |
 | | `paper_baselines.csv` | 論文 Table 2–5 的 baseline 數值 |
+| | `summarize_probe.py` | 把 DeepLabV3+ 敏感屬性分類器（probe）的結果整理成表格 |
 
 ## 資料檢查
 
@@ -193,3 +194,22 @@ bash scripts/test_baselines.sh <DATA>
 | `metric` | ES-Dice、Dice、ES-IoU、IoU |
 | `group` | 空白表示整體分數，否則為族群名稱 |
 | `value` | 數值 |
+
+### `summarize_probe.py`
+
+讀取 `DeepLabv3+/probe.py` 在 `outputs/deeplabv3plus/probe/<資料夾>/` 寫出的 `results.csv`、`diffs.csv`、`args.json`，以及 `runs.txt` 中 probe 的紀錄，輸出 `outputs/deeplabv3plus/probe/tables.md`：
+
+| 區塊 | 內容 |
+|---|---|
+| 執行紀錄 | `runs.txt` 中 `probe` 開頭的標籤：commit、是否有未 commit 的修改、exit code |
+| Median 檢查 | 用了 `--bda_medians` 的執行：從保存的特徵與 `medians.npz` 重新算 ethnicity layer4 median 與 BDA `medians.npy` 的最大差距，以及 val 不同的位元數 |
+| 樣本數 | 各屬性、各族群在 train／val／test 的張數（含 Unknown） |
+| 洩漏檢查 | 用了 `--shuffle_seed` 的執行：每層各 seed 的 val AUROC、平均與判定（平均在 [0.42, 0.58]） |
+| 每個屬性 | 各層分數（含 95% CI 與「有資訊」判定）、各層 − layer4 的差距（98.75% CI）與候選層、轉移（train CV − val AUROC、`ones_shift`）、val 各族群的 recall 與 OvR AUROC |
+
+```bash
+.venv/Scripts/python.exe scripts/summarize_probe.py
+.venv/Scripts/python.exe scripts/summarize_probe.py --probe_dir outputs/deeplabv3plus_smoke/probe   # 試跑
+```
+
+`DeepLabv3+/docs/results_probe.md` 的表格就是 `tables.md` 的內容。判定規則依 `DeepLabv3+/docs/spec_probe.md` §8.4、§9。
