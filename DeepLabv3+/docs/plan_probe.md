@@ -110,10 +110,9 @@ Expected：`OK`
 
 - [ ] **Step 5：小資料試跑（在雙卡機器上）**
 
-`outputs/lists_tiny_dlv3` 只有 train／val，先複製出 test：
+直接使用 `outputs/lists_tiny_dlv3` 現有的 train／val／test 三份清單，各 16 張。`test.txt` 是 11/23 為 `test.py` 試跑建立的，內容和 `val.txt` 不同，不要用 `val.txt` 覆蓋它。gender（Female/Male）在 train／val／test 的分布是 6/10、9/7、10/6。
 
 ```bash
-cp outputs/lists_tiny_dlv3/val.txt outputs/lists_tiny_dlv3/test.txt
 cd DeepLabv3+ && ../.venv/Scripts/python.exe probe_features.py --root_path <DATA> --list_dir ../outputs/lists_tiny_dlv3 --checkpoint ../outputs/deeplabv3plus_smoke/train/best_dice.pth --output ../outputs/deeplabv3plus_smoke/probe/features.npz
 ```
 
