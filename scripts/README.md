@@ -113,17 +113,35 @@ Start-Process powershell -WindowStyle Minimized -ArgumentList '-NoProfile','-Exe
 
 ### `deeplabv3plus.sh`
 
-在 `DeepLabv3+/` 執行 `train.py`、`bda.py`、`test.py`、`probe_features.py` 或 `probe.py`，自動加上 `--root_path`，其他參數原樣傳下去（`probe.py` 不讀資料，會忽略 `--root_path`）。
+在 `DeepLabv3+/` 執行 `train.py`、`bda.py`、`test.py`、`probe_features.py`、`probe_raw.py` 或 `probe.py`，自動加上 `--root_path`，其他參數原樣傳下去（`probe.py` 不讀資料，會忽略 `--root_path`）。
 
 ```bash
-bash scripts/deeplabv3plus.sh <DATA> <train|bda|test|probe_features|probe> <標籤> [其他參數]
+bash scripts/deeplabv3plus.sh <DATA> <train|bda|test|probe_features|probe_raw|probe> <標籤> [其他參數]
 ```
 
 輸出接在 `outputs/deeplabv3plus/<標籤>.log` 後面，用相同標籤重跑不會清掉舊的 log。開始與結束時間寫到 `outputs/deeplabv3plus/runs.txt`，開始那一行另外記下 commit 與完整的執行指令。
 
 DeepLabV3+ 的 `train.py --batch_size` 是**所有 GPU 加總**的 batch，和 TransUNet 的每卡 batch 不同，也不會自動換算 lr。`--n_gpu` 預設為 1：`--n_gpu 2` 會用 `nn.DataParallel`，在這台 Windows 上主程序每個 epoch 多佔約 0.43 GB 系統記憶體且不釋放，長時間訓練會用盡記憶體（見 spec §8）。
 
-結果不會被覆蓋：`train`、`bda`、`probe` 的 `--output_dir` 裡已經有 `args.json`（之前跑過）時，`test`、`probe_features` 的 `--output` 已經存在時，都會直接停止。`test --selection` 也會確認 `selection.json` 是用同一個 `--checkpoint` 算出來的，並拒絕 spec §10.7 不需要另外跑的組合：選到 K = 0，或 K_ES = K_Dice 時的 `--key es`（沿用 `--key dice` 的結果）。
+結果不會被覆蓋：`train`、`bda`、`probe` 的 `--output_dir` 裡已經有 `args.json`（之前跑過）時，`test`、`probe_features`、`probe_raw` 的 `--output` 已經存在時，都會直接停止。`test --selection` 也會確認 `selection.json` 是用同一個 `--checkpoint` 算出來的，並拒絕 spec §10.7 不需要另外跑的組合：選到 K = 0，或 K_ES = K_Dice 時的 `--key es`（沿用 `--key dice` 的結果）。
+
+`probe.py --input` 決定分類器的輸入（`DeepLabv3+/docs/spec_probe_inputs.md`）：
+
+| `--input` | 輸入 | `--features` |
+|---|---|---|
+| `binarized`（預設） | 各層 GAP 以 val median 二值化（12/1 的做法） | `probe_features.py` 的 npz |
+| `gap` | 各層連續 GAP，每個 channel 以 train 的平均與標準差標準化 | 同上 |
+| `raw` | 不做 GAP 的原始特徵，經 `probe_raw.py` 轉成等價表示，不再處理 | `probe_raw.py` 的 npz |
+
+特徵檔種類和 `--input` 不符時直接停止；`--bda_medians` 只能配 `binarized`。C 網格為 10⁻⁶～10⁻¹（6 個值）；12/1 的 `outputs/deeplabv3plus/probe/` 是用舊網格 10⁻⁴～10²（7 個值）跑的。每次執行另寫 `proba.npz`（val／test 的預測機率、標籤與檔名，供版本之間的成對比較），`results.csv` 的 train 列多三個指標：`cv_unconverged_folds`（選定的 C 有幾個 fold 跑滿 `max_iter`）、`convergence_warnings`（所有 ConvergenceWarning），以及 `other_convergence_warnings`（扣掉 CV fold 跑滿 `max_iter` 之外的警告，來自選定 C 最後在全部 train 上的重新擬合或 line search 中止；大於 0 表示選定的 C 可能沒有收斂）。選到網格上限 10⁻¹ 時，log 會註明 `upper edge of the grid`。`ones_shift` 與 `medians.npz` 只有 `binarized` 才有。三種輸入擬合前都會減去類別平衡的 train 平均、擬合後把截距調回；L2 懲罰不含截距，最佳解不變，只是讓 lbfgs 在小 C 時不會停在截距 ≈ 0，不是重新標準化。平行執行多個 `probe.py` 時，先設 `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1`，否則執行緒互搶會幾乎停住（`results_probe.md` §2.1）。
+
+`probe_raw.py` 產生 `--input raw` 用的特徵檔（`spec_probe_inputs.md` §6）。各層不做 GAP，每個 channel 以 train 的平均與標準差標準化（所有位置共用），再除以 √(位置數)；接著分批在 GPU 上算每張影像和每張 train 影像的內積，再轉成 train 張數維（約 7,000）的等價表示，在這個表示上訓練的 L2 logistic regression 和直接用原始特徵訓練的相同。
+
+```bash
+bash scripts/deeplabv3plus.sh <DATA> probe_raw <標籤> --checkpoint <模型檔> --gap_features <probe_features.py 的 npz> --output <npz> [--block_dims 150000]
+```
+
+`--gap_features` 必須是同一個模型檔、同一組清單算出的 `probe_features.py` 特徵檔，否則直接停止。每一批的空間平均都要和它的 GAP 相同（影像、順序、推論結果都一致），不同就停止。輸出的 npz 鍵和 `probe_features.py` 相同，`meta` 多了 `kind: raw` 與各層的 channel 數、位置數、捨去的常數 channel 數、等價表示的維度 `r`。需要一張約 12 GB 的 GPU；`--block_dims` 是每批的維度上限（channel × 位置），預設 150,000，GPU 記憶體不夠時調小。一個模型檔約 1.3 小時（預估，未實測）。
 
 ### `launch_deeplabv3plus.ps1`
 
