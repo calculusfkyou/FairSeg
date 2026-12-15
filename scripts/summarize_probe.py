@@ -81,6 +81,9 @@ def run_log(path):
             m = re.match(r'(\S+) exit (\d+)  finished (.*)$', line)
             if m and m.group(1) in open_:
                 open_[m.group(1)].update(exit=m.group(2), finished=m.group(3).strip())
+            m = re.match(r'(\S+) crashed  (.*?\d{4})  ', line)   # hand-written after a machine crash (12/14)
+            if m and m.group(1) in open_:
+                open_[m.group(1)].update(exit='crashed', finished=m.group(2).strip())
     return rows
 
 

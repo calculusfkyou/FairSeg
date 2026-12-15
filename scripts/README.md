@@ -27,6 +27,7 @@
 | 結果 | `summarize_tests.py` | 把測試 log 整理成表格，並與論文比較 |
 | | `paper_baselines.csv` | 論文 Table 2–5 的 baseline 數值 |
 | | `summarize_probe.py` | 把 DeepLabV3+ 敏感屬性分類器（probe）的結果整理成表格 |
+| | `summarize_probe_inputs.py` | 比較 probe 三種輸入（binarized／gap／raw），含版本之間的成對 bootstrap |
 
 ## 資料檢查
 
@@ -231,3 +232,24 @@ bash scripts/test_baselines.sh <DATA>
 ```
 
 `DeepLabv3+/docs/results_probe.md` 的表格就是 `tables.md` 的內容。判定規則依 `DeepLabv3+/docs/spec_probe.md` §8.4、§9。
+
+### `summarize_probe_inputs.py`
+
+讀取 `probe.py --input binarized|gap|raw` 在 `outputs/deeplabv3plus/probe_inputs/<資料夾>/` 寫出的 `results.csv`、`proba.npz`、`args.json`，以及 `runs.txt` 中 `probe_binarized`、`probe_gap`、`probe_raw` 開頭的紀錄，輸出同一資料夾的 `comparisons.csv` 與 `tables.md`（`DeepLabv3+/docs/spec_probe_inputs.md` §8）：
+
+| 區塊 | 內容 |
+|---|---|
+| 執行紀錄 | 同 `summarize_probe.py`；`runs.txt` 中手寫的 `crashed` 行顯示為 exit `crashed` |
+| raw 特徵 | `probe_raw.py` 的 `meta`：每層的維度、捨去的 channel、r、最小／最大特徵值 |
+| Median 檢查 | 同 `summarize_probe.py` |
+| 收斂與 C 的網格邊界 | 每個執行：選到的 C 未收斂的 fold、其他 ConvergenceWarning、C 在網格上限／下限的格數 |
+| 洩漏檢查 | 每個輸入、每層各 seed 的 val AUROC、平均與判定 |
+| 每個（checkpoint, 屬性） | val AUROC、val balanced accuracy：各輸入的值（95% CI）與 `gap − binarized`、`raw − gap`；選到的 C 與 train CV − val AUROC。test 的表格放在最後 |
+
+版本之間的差距用成對 bootstrap：每個（checkpoint, 屬性, split）只抽一組族群內重抽的索引（12,500 次、seed 42），所有輸入、所有層共用。CI 依同一組的比較次數做 Bonferroni：① 5 層 × 2 種比較，99.5%；② 5 層 × 1 種，99%。程式會確認各輸入的 `proba.npz` 是同一批影像、同樣順序，以及由它算出的分數和 `results.csv` 相同。用 8 個 process 平行計算，約需 27 分鐘（每個 process 會經由 `probe.py` 載入 torch，開 20 個時 Windows 的 commit 記憶體不足）。
+
+```bash
+.venv/Scripts/python.exe scripts/summarize_probe_inputs.py
+```
+
+`DeepLabv3+/docs/results_probe_inputs.md` 的表格就是 `tables.md` 的內容。
